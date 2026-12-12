@@ -9,6 +9,11 @@ server {
     index  index.html index.htm;
     try_files $uri $uri/ ${PUBLIC_URL}index.html;
     add_header Cross-Origin-Resource-Policy same-origin;
+    # app-config.js, index.html and app.bundle.css keep their names across
+    # deploys. Without Cache-Control browsers cache them heuristically (about
+    # 10% of their age, i.e. weeks), so a deploy did not reach returning users.
+    # no-cache = always revalidate with the ETag (a 304 when unchanged).
+    add_header Cache-Control "no-cache" always;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
