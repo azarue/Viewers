@@ -124,6 +124,9 @@ module.exports = (env, argv) => {
         filename: 'index.html',
         templateParameters: {
           PUBLIC_URL: PUBLIC_URL,
+          // Changes on every build: app-config.js keeps its name, so the
+          // script URL carries this to bypass copies browsers already cached.
+          APP_CONFIG_VERSION: Date.now().toString(36),
         },
       }),
       // Generate a service worker for fast local loads
