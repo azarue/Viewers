@@ -19,4 +19,7 @@ images:
   - us-east4-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/ohif:${_TAG}
 options:
   machineType: E2_HIGHCPU_32
+  # Logs go to Cloud Logging, which the deployer account can read; the
+  # legacy logs bucket needs project Viewer to stream.
+  logging: CLOUD_LOGGING_ONLY
 timeout: 3600s
