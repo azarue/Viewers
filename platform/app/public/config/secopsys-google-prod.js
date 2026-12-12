@@ -51,21 +51,23 @@ window.config = {
       configuration: {
         friendlyName: 'dcmjs DICOMWeb Server',
         name: 'GCP',
+        // Read-only DICOMweb through the backend proxy (/api/dicomweb), which
+        // forwards to the Healthcare API store studies-prod and only serves the study
+        // named in the viewer ticket the backend puts in ?token=.
         wadoUriRoot:
-          'https://healthcare.googleapis.com/v1/projects/secopsys-adiel-924/locations/us-east4/datasets/secopsys/dicomStores/studies-prod/dicomWeb',
+          'https://backend-6194423968.us-east4.run.app/api/dicomweb',
         qidoRoot:
-          'https://healthcare.googleapis.com/v1/projects/secopsys-adiel-924/locations/us-east4/datasets/secopsys/dicomStores/studies-prod/dicomWeb',
+          'https://backend-6194423968.us-east4.run.app/api/dicomweb',
         wadoRoot:
-          'https://healthcare.googleapis.com/v1/projects/secopsys-adiel-924/locations/us-east4/datasets/secopsys/dicomStores/studies-prod/dicomWeb',
+          'https://backend-6194423968.us-east4.run.app/api/dicomweb',
         qidoSupportsIncludeField: true,
         imageRendering: 'wadors',
         thumbnailRendering: 'wadors',
         enableStudyLazyLoad: true,
         supportsFuzzyMatching: true,
         supportsWildcard: false,
-        dicomUploadEnabled: true,
+        dicomUploadEnabled: false,
         omitQuotationForMultipartRequest: true,
-        configurationAPI: 'ohif.dataSourceConfigurationAPI.google',
       },
     },
     {

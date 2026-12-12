@@ -1,0 +1,22 @@
+# Cloud Build for the Secopsys OHIF viewer image (used by deploy.ps1).
+# The webpack production build needs more memory than a typical local Docker
+# VM has, so it runs on a large Cloud Build machine.
+#   gcloud builds submit --config cloudbuild.secopsys.yaml --substitutions _TAG=<commit> .
+steps:
+  - name: gcr.io/cloud-builders/docker
+    env: ['DOCKER_BUILDKIT=1']
+    args:
+      - build
+      - -f
+      - Dockerfile.secopsys.production
+      - -t
+      - us-east4-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/ohif:${_TAG}
+      - -t
+      - us-east4-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/ohif:latest
+      - .
+images:
+  - us-east4-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/ohif:${_TAG}
+  - us-east4-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/ohif:latest
+options:
+  machineType: E2_HIGHCPU_32
+timeout: 3600s
