@@ -17,6 +17,9 @@ $GcloudCmd = "C:\Users\azaru\source\repos\Secop\code\libs\google-cloud-sdk\bin\g
 $Project   = "secopsys-adiel-924"
 $Repo      = "us-east4-docker.pkg.dev/$Project/cloud-run-source-deploy/ohif"
 $Region    = "us-east4"
+# Runtime identity of onlys: a static nginx site needs no Google API access,
+# so this account has no roles (PACS #9; it used the Editor default account).
+$RuntimeSA = "pacs-viewer@$Project.iam.gserviceaccount.com"
 
 Set-Location $PSScriptRoot
 
@@ -57,6 +60,7 @@ $ImageRef = "${Repo}@$Digest"
 & $GcloudCmd --configuration=secopsys run deploy onlys `
     --project $Project `
     --image $ImageRef `
+    --service-account $RuntimeSA `
     --update-labels "commit-sha=$Commit" `
     --region $Region `
     --platform managed `
