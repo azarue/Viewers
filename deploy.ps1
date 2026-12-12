@@ -4,8 +4,10 @@
 #   Dockerfile.secopsys.production and config
 #   platform/app/public/config/secopsys-google-prod.js. The webpack build
 #   needs more memory than a typical local Docker VM has.
-# - Refuses a working tree with uncommitted changes, so every deployed image
-#   matches a commit. The image is tagged with that commit and with "latest".
+# - Refuses a working tree with uncommitted or untracked files, and builds
+#   `git archive` of HEAD, so only committed files reach the image. The image
+#   is tagged with the full commit SHA (no "latest") and deployed by digest,
+#   with the commit as a service label.
 # - gcloud runs under the 'secopsys' named configuration without changing
 #   the machine-wide gcloud settings.
 param()
@@ -19,23 +21,46 @@ $Region    = "us-east4"
 Set-Location $PSScriptRoot
 
 $dirty = git status --porcelain
-if ($dirty) { throw "Uncommitted changes in $PSScriptRoot; commit them before deploying:`n$dirty" }
-$Commit = (git rev-parse --short=12 HEAD).Trim()
+if ($LASTEXITCODE -ne 0) { throw "git status failed in $PSScriptRoot" }
+if ($dirty) { throw "Uncommitted or untracked files in $PSScriptRoot; commit or remove them before deploying:`n$($dirty -join "`n")" }
+$Commit = (git rev-parse HEAD).Trim()
+if ($Commit -notmatch '^[0-9a-f]{40}$') { throw "Could not read the HEAD commit" }
 $Image  = "${Repo}:$Commit"
 
+$onRemote = git branch -r --contains $Commit
+if (-not $onRemote) {
+    Write-Warning "Commit $Commit is not on any remote branch yet. Push it after verifying this deploy."
+}
+
+# Repository bytes, not this machine's checkout line endings (core.autocrlf).
+$Archive = Join-Path $env:TEMP "ohif-src-$Commit.tar.gz"
+git -c core.autocrlf=false archive --format=tar.gz -o $Archive $Commit
+if ($LASTEXITCODE -ne 0) { throw "git archive failed" }
+
 Write-Host "Building $Image in Cloud Build ..."
-& $GcloudCmd --configuration=secopsys builds submit . `
-    --project $Project `
-    --config cloudbuild.secopsys.yaml `
-    --substitutions "_TAG=$Commit"
-if ($LASTEXITCODE -ne 0) { throw "Cloud Build failed" }
+try {
+    & $GcloudCmd --configuration=secopsys builds submit $Archive `
+        --project $Project `
+        --config (Join-Path $PSScriptRoot 'cloudbuild.secopsys.yaml') `
+        --substitutions "_TAG=$Commit"
+    if ($LASTEXITCODE -ne 0) { throw "Cloud Build failed" }
+}
+finally {
+    Remove-Item -Path $Archive -Force -ErrorAction SilentlyContinue
+}
+
+# Deploy by digest: the service runs exactly the image just built.
+$Digest = (& $GcloudCmd --configuration=secopsys artifacts docker images describe $Image --format "value(image_summary.digest)").Trim()
+if ($LASTEXITCODE -ne 0 -or $Digest -notmatch '^sha256:[0-9a-f]{64}$') { throw "Could not read the digest of $Image" }
+$ImageRef = "${Repo}@$Digest"
 
 & $GcloudCmd --configuration=secopsys run deploy onlys `
     --project $Project `
-    --image $Image `
+    --image $ImageRef `
+    --update-labels "commit-sha=$Commit" `
     --region $Region `
     --platform managed `
     --allow-unauthenticated
 if ($LASTEXITCODE -ne 0) { throw "Cloud Run deployment failed" }
 
-Write-Host "Deployed $Image to onlys"
+Write-Host "Deployed commit $Commit as $ImageRef to onlys"
