@@ -1,23 +1,49 @@
-# 1) Set the active GCP project for all gcloud commands
-gcloud config set project secopsys-adiel-924
+# Build the Secopsys OHIF viewer and deploy it to Cloud Run service "onlys".
+#
+# - Builds from this repo (Dockerfile.secopsys.production, config
+#   platform/app/public/config/secopsys-google-prod.js).
+# - Refuses a working tree with uncommitted changes, so every deployed image
+#   matches a commit. The image is tagged with that commit and with "latest".
+# - gcloud runs under the 'secopsys' named configuration, scoped to this
+#   process, without changing the machine-wide gcloud settings.
+param()
+$ErrorActionPreference = 'Stop'
 
-# 2) Enable Docker BuildKit for faster, cache-friendly builds
-$Env:DOCKER_BUILDKIT = "1"
+$GcloudBin = "C:\Users\azaru\source\repos\Secop\code\libs\google-cloud-sdk\bin"
+$GcloudCmd = Join-Path $GcloudBin "gcloud.cmd"
+$Repo      = "us-east4-docker.pkg.dev/secopsys-adiel-924/cloud-run-source-deploy/ohif"
+$Region    = "us-east4"
 
-# 3) Build the Docker image locally and tag it for the private Artifact Registry repo
-docker build -f C:\Users\azaru\source\repos\Secop\code\ohif\Viewers\Dockerfile.secopsys.production -t us-east4-docker.pkg.dev/secopsys-adiel-924/cloud-run-source-deploy/ohif:latest .
+Set-Location $PSScriptRoot
 
-# 4) Push the newly built image to Artifact Registry
-docker push us-east4-docker.pkg.dev/secopsys-adiel-924/cloud-run-source-deploy/ohif:latest
+# An env var rather than --configuration so it also reaches
+# docker-credential-gcloud, which Docker invokes on its own during push.
+$env:CLOUDSDK_ACTIVE_CONFIG_NAME = 'secopsys'
+if ($env:PATH -notlike "*$GcloudBin*") { $env:PATH = "$GcloudBin;$env:PATH" }
 
-# 5) Deploy (or update) the Cloud Run service “ohif” using the pushed image
-gcloud run deploy onlys --image us-east4-docker.pkg.dev/secopsys-adiel-924/cloud-run-source-deploy/ohif:latest --region us-east4 --platform managed --allow-unauthenticated
+$dirty = git status --porcelain
+if ($dirty) { throw "Uncommitted changes in $PSScriptRoot; commit them before deploying:`n$dirty" }
+$Commit = (git rev-parse --short=12 HEAD).Trim()
+$Image  = "${Repo}:$Commit"
 
-# 6) Remove the local image tag to reclaim disk space
-#docker rmi us-east4-docker.pkg.dev/secopsys-adiel-924/cloud-run-source-deploy/ohif:latest
+Write-Host "Building $Image ..."
+$env:DOCKER_BUILDKIT = "1"
+docker build -f Dockerfile.secopsys.production -t $Image -t "${Repo}:latest" .
+if ($LASTEXITCODE -ne 0) { throw "Docker build failed" }
 
-# 7) Clean up dangling image layers left over from the build
-#docker image prune -f
+& $GcloudCmd auth configure-docker us-east4-docker.pkg.dev --quiet
+if ($LASTEXITCODE -ne 0) { throw "gcloud auth configure-docker failed" }
 
-# 8) Clear the BuildKit build cache for a fresh start next time
-#docker builder prune -a -f
+docker push $Image
+if ($LASTEXITCODE -ne 0) { throw "Docker push failed" }
+docker push "${Repo}:latest"
+if ($LASTEXITCODE -ne 0) { throw "Docker push (latest) failed" }
+
+& $GcloudCmd run deploy onlys `
+    --image $Image `
+    --region $Region `
+    --platform managed `
+    --allow-unauthenticated
+if ($LASTEXITCODE -ne 0) { throw "Cloud Run deployment failed" }
+
+Write-Host "Deployed $Image to onlys"
