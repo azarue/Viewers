@@ -20,6 +20,9 @@ $Region    = "us-east4"
 # Runtime identity of onlys: a static nginx site needs no Google API access,
 # so this account has no roles (PACS #9; it used the Editor default account).
 $RuntimeSA = "pacs-viewer@$Project.iam.gserviceaccount.com"
+# The Cloud Build runs as pacs-build@ (reads the source, writes logs, pushes
+# the image), not the project's default compute account.
+$BuildSA = "projects/$Project/serviceAccounts/pacs-build@$Project.iam.gserviceaccount.com"
 
 Set-Location $PSScriptRoot
 
@@ -44,6 +47,7 @@ Write-Host "Building $Image in Cloud Build ..."
 try {
     & $GcloudCmd --configuration=secopsys builds submit $Archive `
         --project $Project `
+        --service-account $BuildSA `
         --config (Join-Path $PSScriptRoot 'cloudbuild.secopsys.yaml') `
         --substitutions "_TAG=$Commit"
     if ($LASTEXITCODE -ne 0) { throw "Cloud Build failed" }
