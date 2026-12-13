@@ -49,21 +49,23 @@ RUN apt-get update && apt-get install -y build-essential python3
 
 RUN mkdir /usr/src/app
 WORKDIR /usr/src/app
-RUN npm install -g bun
+# Pinned: bun.lock is written by this version (PACS #7 follow-up).
+RUN npm install -g bun@1.4.5
 RUN npm install -g lerna@7.4.2
 ENV PATH=/usr/src/app/node_modules/.bin:$PATH
 
 # Do an initial install and then a final install
-COPY package.json yarn.lock preinstall.js lerna.json ./
+COPY package.json bun.lock preinstall.js lerna.json ./
 COPY --parents ./addOns/package.json ./addOns/*/*/package.json ./extensions/*/package.json ./modes/*/package.json ./platform/*/package.json ./
 # Run the install before copying the rest of the files
 
 RUN bun pm cache rm
-RUN bun install
-RUN bun add ajv@^8.12.0 ajv-keywords@^5.1.0 schema-utils@^4.0.0 --dev
+# Exactly the committed bun.lock: the build fails instead of resolving new
+# versions. (ajv, ajv-keywords and schema-utils are devDependencies now.)
+RUN bun install --frozen-lockfile
 
 # Copy the local directory
-COPY --link --exclude=yarn.lock --exclude=package.json --exclude=Dockerfile . .
+COPY --link --exclude=yarn.lock --exclude=bun.lock --exclude=package.json --exclude=Dockerfile . .
 
 # Build here
 # After install it should hopefully be stable until the local directory changes
