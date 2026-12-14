@@ -55,11 +55,11 @@ window.config = {
         // forwards to the Healthcare API store studies-prod and only serves the study
         // named in the viewer ticket the backend puts in ?token=.
         wadoUriRoot:
-          'https://backend-6194423968.us-east4.run.app/api/dicomweb',
+          'https://api.secopsys.com/api/dicomweb',
         qidoRoot:
-          'https://backend-6194423968.us-east4.run.app/api/dicomweb',
+          'https://api.secopsys.com/api/dicomweb',
         wadoRoot:
-          'https://backend-6194423968.us-east4.run.app/api/dicomweb',
+          'https://api.secopsys.com/api/dicomweb',
         qidoSupportsIncludeField: true,
         imageRendering: 'wadors',
         thumbnailRendering: 'wadors',
