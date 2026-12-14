@@ -68,7 +68,8 @@ $ImageRef = "${Repo}@$Digest"
     --update-labels "commit-sha=$Commit" `
     --region $Region `
     --platform managed `
-    --allow-unauthenticated
+    --allow-unauthenticated `
+    --ingress internal-and-cloud-load-balancing
 if ($LASTEXITCODE -ne 0) { throw "Cloud Run deployment failed" }
 
 Write-Host "Deployed commit $Commit as $ImageRef to onlys"
